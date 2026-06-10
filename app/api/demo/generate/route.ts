@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(generated);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[demo/generate]", err);
     return NextResponse.json(
       { error: "Failed to generate proposal" },

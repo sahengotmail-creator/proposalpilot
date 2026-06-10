@@ -31,6 +31,7 @@ import {
   CheckCircle,
   Zap,
 } from "lucide-react";
+import type { GeneratedProposal } from "@/lib/openai";
 
 const PROJECT_TYPES = [
   "Web Design",
@@ -91,7 +92,7 @@ export default function DemoPage() {
   const [step, setStep] = useState(0);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
-  const [proposal, setProposal] = useState<any>(null);
+  const [proposal, setProposal] = useState<GeneratedProposal | null>(null);
 
   const [form, setForm] = useState({
     clientName: "",
@@ -135,8 +136,8 @@ export default function DemoPage() {
       if (!res.ok) throw new Error(data.error || "Failed to generate");
       setProposal(data);
       setStep(3);
-    } catch (err: any) {
-      setError(err.message || "Something went wrong");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setGenerating(false);
     }
