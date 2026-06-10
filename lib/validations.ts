@@ -50,7 +50,7 @@ export const onboardingSchema = z.object({
 export const analyticsEventSchema = z.object({
   type: z.string().min(1).max(100),
   proposalId: z.string().optional(),
-  metadata: z.record(z.string(), z.any()).optional(),
+  metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
 });
 
 export type CreateProposalInput = z.infer<typeof createProposalSchema>;

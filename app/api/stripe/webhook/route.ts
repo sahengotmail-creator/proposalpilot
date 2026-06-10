@@ -3,6 +3,19 @@ import { stripe } from "@/lib/stripe";
 import { prisma } from "@/lib/prisma";
 import Stripe from "stripe";
 
+// Helper to safely read period timestamps from older and newer Stripe API versions
+function getSubscriptionPeriod(sub: Stripe.Subscription): { start: Date; end: Date } {
+  // In Stripe API >= 2026, current_period_* moved to subscription item level
+  const item = sub.items.data[0];
+  const itemPeriod = item?.billing_thresholds
+    ? undefined
+    : (item as unknown as { current_period_start?: number; current_period_end?: number });
+  const rawSub = sub as unknown as { current_period_start?: number; current_period_end?: number };
+  const startTs = rawSub.current_period_start ?? itemPeriod?.current_period_start ?? sub.billing_cycle_anchor;
+  const endTs = rawSub.current_period_end ?? itemPeriod?.current_period_end ?? (sub.billing_cycle_anchor + 30 * 24 * 60 * 60);
+  return { start: new Date(startTs * 1000), end: new Date(endTs * 1000) };
+}
+
 
 export async function POST(req: NextRequest) {
   if (!stripe) return NextResponse.json({ error: "Stripe not configured" }, { status: 503 });
@@ -27,6 +40,7 @@ export async function POST(req: NextRequest) {
         const plan = session.metadata?.plan;
         if (userId && plan && session.subscription) {
           const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+          const { start, end } = getSubscriptionPeriod(sub);
           await prisma.subscription.upsert({
             where: { userId },
             create: {
@@ -36,16 +50,16 @@ export async function POST(req: NextRequest) {
               stripePriceId: sub.items.data[0]?.price.id,
               status: "ACTIVE",
               plan: plan as any,
-              currentPeriodStart: new Date((sub as any).current_period_start * 1000),
-              currentPeriodEnd: new Date((sub as any).current_period_end * 1000),
+              currentPeriodStart: start,
+              currentPeriodEnd: end,
             },
             update: {
               stripeSubscriptionId: sub.id,
               stripePriceId: sub.items.data[0]?.price.id,
               status: "ACTIVE",
               plan: plan as any,
-              currentPeriodStart: new Date((sub as any).current_period_start * 1000),
-              currentPeriodEnd: new Date((sub as any).current_period_end * 1000),
+              currentPeriodStart: start,
+              currentPeriodEnd: end,
             },
           });
         }
@@ -56,12 +70,13 @@ export async function POST(req: NextRequest) {
         const sub = event.data.object as Stripe.Subscription;
         const dbSub = await prisma.subscription.findFirst({ where: { stripeSubscriptionId: sub.id } });
         if (dbSub) {
+          const { start, end } = getSubscriptionPeriod(sub);
           await prisma.subscription.update({
             where: { id: dbSub.id },
             data: {
               status: sub.status.toUpperCase() as any,
-              currentPeriodStart: new Date((sub as any).current_period_start * 1000),
-              currentPeriodEnd: new Date((sub as any).current_period_end * 1000),
+              currentPeriodStart: start,
+              currentPeriodEnd: end,
               cancelAtPeriodEnd: sub.cancel_at_period_end,
             },
           });
