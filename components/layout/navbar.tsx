@@ -27,6 +27,9 @@ export function Navbar() {
         </Link>
 
         <div className="hidden md:flex items-center gap-6">
+          <Link href="/about" className="text-sm text-gray-600 hover:text-gray-900">
+            About
+          </Link>
           <Link href="/pricing" className="text-sm text-gray-600 hover:text-gray-900">
             Pricing
           </Link>
@@ -68,8 +71,11 @@ export function Navbar() {
             </DropdownMenu>
           ) : (
             <>
-              <Button variant="ghost" asChild size="sm">
+              <Button variant="ghost" asChild size="sm" className="hidden sm:inline-flex">
                 <Link href="/auth/signin">Sign in</Link>
+              </Button>
+              <Button variant="outline" asChild size="sm">
+                <Link href="/demo">Try demo</Link>
               </Button>
               <Button asChild size="sm">
                 <Link href="/auth/signup">Get started free</Link>
